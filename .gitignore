@@ -1,0 +1,7 @@
+lumi
+out
+*.o
+*.dSYM/
+.DS_Store
+coverage/
+tmp/

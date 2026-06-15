@@ -3,6 +3,7 @@
 #include <getopt.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,9 +69,8 @@ typedef struct {
   char **paths;
   size_t *indexes;
   size_t len;
-  size_t next;
+  atomic_size_t next;
   int show_all;
-  pthread_mutex_t mutex;
 } DirStatsQueue;
 
 static SortMode sort_mode = SORT_TYPE;
@@ -602,15 +602,10 @@ static void *dir_stats_worker(void *data) {
   DirStatsQueue *queue = data;
 
   for (;;) {
-    size_t index;
-
-    pthread_mutex_lock(&queue->mutex);
-    if (queue->next >= queue->len) {
-      pthread_mutex_unlock(&queue->mutex);
+    size_t index = atomic_fetch_add(&queue->next, 1);
+    if (index >= queue->len) {
       break;
     }
-    index = queue->next++;
-    pthread_mutex_unlock(&queue->mutex);
 
     Entry *entry = &queue->entries->items[queue->indexes[index]];
     entry->dir_readable = collect_dir_stats(queue->paths[index], queue->show_all,
@@ -687,7 +682,7 @@ static void collect_dir_stats_parallel(const char *target_dir, EntryList *entrie
   }
 
   threads = malloc(worker_count * sizeof(*threads));
-  if (threads == NULL || pthread_mutex_init(&queue.mutex, NULL) != 0) {
+  if (threads == NULL) {
     for (size_t i = 0; i < queue.len; i++) {
       free(queue.paths[i]);
     }
@@ -708,7 +703,6 @@ static void collect_dir_stats_parallel(const char *target_dir, EntryList *entrie
     pthread_join(threads[i], NULL);
   }
 
-  pthread_mutex_destroy(&queue.mutex);
   for (size_t i = 0; i < queue.len; i++) {
     free(queue.paths[i]);
   }

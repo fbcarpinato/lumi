@@ -6,7 +6,7 @@ TARGET := lumi
 SRC := lumi.c
 
 CPPFLAGS ?=
-CFLAGS ?= -O2 -Wall -Wextra -pedantic
+CFLAGS ?= -std=c11 -O2 -Wall -Wextra -pedantic
 LDFLAGS ?=
 LDLIBS ?= -pthread
 
